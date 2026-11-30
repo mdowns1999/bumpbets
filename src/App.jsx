@@ -11,6 +11,10 @@ import ErrorPage from './pages/ErrorPage.jsx';
 // guests' phones download less up front.
 const lazyPage = (load) => async () => ({ Component: (await load()).default });
 
+// GitHub Pages serves the app under /bumpbets/ (vite.config.js `base`), so every
+// route lives under that prefix. "/bumpbets/" → "/bumpbets".
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+
 // `handle.title` sets document.title (see Layout). `handle.fullWidth` drops the
 // 480px phone column, which only the TV board needs.
 const router = createBrowserRouter([
@@ -40,7 +44,7 @@ const router = createBrowserRouter([
       { path: '*', element: <NotFoundPage />, handle: { title: 'Page not found' } },
     ],
   },
-]);
+], { basename });
 
 const App = () => <RouterProvider router={router} />;
 

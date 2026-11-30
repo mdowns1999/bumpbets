@@ -17,12 +17,14 @@ lives in the separate `bumpbets-api` repo; the two talk only over HTTP through
 ```sh
 npm install
 cp .env.example .env      # VITE_API_URL=/api → Vite proxies /api to http://localhost:3000
-npm run dev
+npm run dev               # → http://localhost:5173/bumpbets/
 ```
+
+The app lives under `/bumpbets/` everywhere (dev, preview and GitHub Pages).
 
 ### Without the API: mock mode (dev only)
 
-Open `http://localhost:5173/?mock=1`. An in-browser fake API (`src/api/mockServer.js`)
+Open `http://localhost:5173/bumpbets/?mock=1`. An in-browser fake API (`src/api/mockServer.js`)
 answers every endpoint with the real response shapes and error codes, seeded with
 8 fake guests. It invents its own random answer key and gender, so nothing real is
 involved. State is kept in localStorage, so an `/admin` tab and a `/results` tab
@@ -44,7 +46,7 @@ The mock code is behind `import.meta.env.DEV` and is not in `npm run build` outp
 | --- | --- |
 | `/` | Welcome: name entry, or "See my results" for a returning guest |
 | `/quiz` | 11 tales → gut guess → review & submit |
-| `/results` | Score, ✅/❌ per tale, tale tally, crowd split, top 10 |
+| `/results` | Score, right/wrong per tale, tale tally, crowd split, top 10 |
 | `/reveal` | The timed reveal (opens on its own from `/results`) |
 | `/board` | TV/projector view: QR to join, crowd split, live top 10, full-screen reveal |
 | `/admin` | Host panel: close / reveal / reopen, delete a player, reset all |
@@ -55,10 +57,23 @@ The mock code is behind `import.meta.env.DEV` and is not in `npm run build` outp
 - `npm run build`: production build into `dist/`
 - `npm run lint`: ESLint
 - `npm run preview`: serve `dist/` locally
+- `npm run deploy`: build, then publish `dist/` to the `gh-pages` branch
 
-## Deploy (Render Static Site)
+## Deploy (GitHub Pages)
 
-`render.yaml` describes the static site: `npm ci && npm run build`, publish `dist`,
-rewrite `/*` → `/index.html`, and `VITE_API_URL=https://bumpbets-api.onrender.com/api`.
-`VITE_*` values are baked in at build time, so changing the API URL needs a redeploy.
-Add the static site's URL to the API's `CORS_ORIGIN`.
+Live at **https://mdowns1999.github.io/bumpbets/** (same setup as RouteScout).
+
+```sh
+npm run deploy
+```
+
+- `predeploy` runs `npm run build`; `gh-pages` pushes `dist/` to the `gh-pages`
+  branch (with `.nojekyll`). In the repo's Settings → Pages, the source is
+  "Deploy from a branch" → `gh-pages` / root.
+- The build reads `VITE_API_URL` from `.env.production`
+  (`https://bumpbets-api.onrender.com/api`). It's baked in at build time, so a new
+  API URL needs a redeploy.
+- GitHub Pages has no rewrite rules, so the build copies `index.html` to `404.html`.
+  Refreshing `/bumpbets/results` (or any route) loads the app instead of GitHub's 404.
+- The API's `CORS_ORIGIN` must include `https://mdowns1999.github.io` (the origin only,
+  no `/bumpbets`).

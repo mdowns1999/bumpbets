@@ -44,7 +44,8 @@ const BoardPage = () => {
   // Polling here also keeps the free API instance awake during the party.
   const top10 = usePolling(fetchTop10, 5_000);
   const revealed = event?.status === 'revealed' && Boolean(event.gender);
-  const joinUrl = window.location.origin;
+  // The app's home page, including the /bumpbets/ prefix on GitHub Pages.
+  const joinUrl = new URL(import.meta.env.BASE_URL, window.location.origin).href;
   const refreshTop10 = top10.refresh;
 
   // Right after the flip, re-fetch so the final board is ranked by total score.
