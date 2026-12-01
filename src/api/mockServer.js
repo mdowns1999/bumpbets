@@ -116,11 +116,24 @@ function load() {
 
 const save = (db) => localStorage.setItem(DB_KEY, JSON.stringify(db));
 const revealed = (db) => db.status === 'revealed';
-const scoreOf = (db, p) => (revealed(db) ? p.totalScore : p.talesScore);
-const ranked = (db) =>
-  [...db.players].sort((a, b) => scoreOf(db, b) - scoreOf(db, a) || a.submittedAt - b.submittedAt);
+const scoreOf = (byTotal, p) => (byTotal ? p.totalScore : p.talesScore);
+// `byTotal` = rank as if revealed (the host's reveal, or a guest's own reveal).
+const ranked = (db, byTotal = revealed(db)) =>
+  [...db.players].sort((a, b) => scoreOf(byTotal, b) - scoreOf(byTotal, a) || a.submittedAt - b.submittedAt);
 
-function publicPlayer(db, p) {
+const leaderboardRows = (db, limit, asRevealed) =>
+  ranked(db, asRevealed)
+    .slice(0, limit)
+    .map((p, i) => ({
+      rank: i + 1,
+      id: p.id,
+      name: p.name,
+      talesScore: p.talesScore,
+      genderGuess: p.genderGuess,
+      ...(asRevealed ? { genderCorrect: p.genderCorrect, totalScore: p.totalScore } : {}),
+    }));
+
+function publicPlayer(db, p, asRevealed = revealed(db)) {
   const out = {
     id: p.id,
     name: p.name,
@@ -128,9 +141,9 @@ function publicPlayer(db, p) {
     talesScore: p.talesScore,
     maxTalesScore: MOCK_QUESTIONS.length,
     results: p.results,
-    rank: ranked(db).findIndex((x) => x.id === p.id) + 1,
+    rank: ranked(db, asRevealed).findIndex((x) => x.id === p.id) + 1,
   };
-  if (revealed(db)) {
+  if (asRevealed) {
     Object.assign(out, {
       genderCorrect: p.genderCorrect,
       genderBonus: p.genderCorrect ? GENDER_BONUS : 0,
@@ -183,17 +196,22 @@ function handle(method, url, body, headers) {
 
   if (method === 'GET' && path === '/leaderboard') {
     const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 50));
-    const players = ranked(db)
-      .slice(0, limit)
-      .map((p, i) => ({
-        rank: i + 1,
-        id: p.id,
-        name: p.name,
-        talesScore: p.talesScore,
-        genderGuess: p.genderGuess,
-        ...(revealed(db) ? { genderCorrect: p.genderCorrect, totalScore: p.totalScore } : {}),
-      }));
-    return json(200, { revealed: revealed(db), players });
+    return json(200, { revealed: revealed(db), players: leaderboardRows(db, limit, revealed(db)) });
+  }
+
+  // A guest's own reveal (same shape as GET /api/players/:id/reveal).
+  const revealMatch = path.match(/^\/players\/([^/]+)\/reveal$/);
+  if (method === 'GET' && revealMatch) {
+    const p = db.players.find((x) => x.id === decodeURIComponent(revealMatch[1]));
+    if (!p) return fail(404, 'NOT_FOUND', 'Player not found.');
+    return json(200, {
+      gender: db.gender,
+      tally: tally(db),
+      revealVideoUrl: MOCK_REVEAL_VIDEO,
+      stats: eventBody(db).stats,
+      player: publicPlayer(db, p, true),
+      leaderboard: { revealed: true, players: leaderboardRows(db, 10, true) },
+    });
   }
 
   const playerMatch = path.match(/^\/players\/([^/]+)$/);

@@ -1,4 +1,5 @@
-import { Link as RouterLink } from 'react-router';
+import { useEffect } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -6,7 +7,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import RevealSequence from '../components/RevealSequence.jsx';
 import CrowdSplit from '../components/CrowdSplit.jsx';
-import { getLeaderboard, getPlayer } from '../api/endpoints.js';
+import { getLeaderboard, getPlayerReveal } from '../api/endpoints.js';
 import { useEvent } from '../hooks/useEvent.js';
 import { usePolling } from '../hooks/usePolling.js';
 import { useLocalPlayer } from '../hooks/useLocalPlayer.js';
@@ -20,89 +21,64 @@ const Centered = ({ children }) => (
   </Box>
 );
 
-const RevealPage = () => {
-  const { player: local } = useLocalPlayer();
-  const playerId = local?.playerId;
-  const { event, error: eventError } = useEvent();
-  const revealed = event?.status === 'revealed' && Boolean(event.gender);
+const Loading = ({ label }) => (
+  <Centered>
+    <CircularProgress sx={{ mx: 'auto' }} aria-label={label} />
+  </Centered>
+);
 
-  // Only fetched once revealed, so these are the post-reveal (total score) views.
-  const me = usePolling(({ signal }) => getPlayer(playerId, { signal }), 60_000, {
-    enabled: revealed && Boolean(playerId),
+/**
+ * A guest's own reveal: they pressed Reveal on Results. Fetches the answer for
+ * this player only (GET /players/:id/reveal) and plays the sequence right away.
+ */
+const PersonalReveal = ({ playerId }) => {
+  const navigate = useNavigate();
+  const { markRevealed } = useLocalPlayer();
+  const reveal = usePolling(({ signal }) => getPlayerReveal(playerId, { signal }), 10 * 60_000, {
     key: playerId,
   });
-  const top10 = usePolling(fetchTop10, 10_000, { enabled: revealed });
-  const boardReady = top10.data?.revealed === true || Boolean(top10.error);
-  const tallyFromMe = me.data?.tally;
-  const usesOwnTally = Boolean(playerId) && !me.error;
-  const { tally, settled: tallySettled } = useRevealTally({
-    enabled: revealed && boardReady && !usesOwnTally,
-    anyPlayerId: top10.data?.players?.[0]?.id,
-    known: event?.tally ?? tallyFromMe,
-  });
 
-  if (!event) {
-    return (
-      <Centered>
-        {eventError ? (
-          <Typography color="text.secondary">Can&apos;t reach the server. Still trying…</Typography>
-        ) : (
-          <CircularProgress sx={{ mx: 'auto' }} aria-label="Loading" />
-        )}
-      </Centered>
-    );
+  // 404: hand off to Results, which checks the player properly and starts over
+  // only if it's really gone (so an older API without this route can't wipe it).
+  const notFound = reveal.error?.status === 404;
+  useEffect(() => {
+    if (notFound) navigate('/results', { replace: true });
+  }, [notFound, navigate]);
+
+  const loaded = Boolean(reveal.data);
+  useEffect(() => {
+    if (loaded) markRevealed();
+  }, [loaded, markRevealed]);
+
+  if (!reveal.data) {
+    if (reveal.error && !notFound) {
+      return (
+        <Centered>
+          <Typography sx={{ mb: 2 }}>Couldn&apos;t load the reveal.</Typography>
+          <Button variant="contained" onClick={reveal.refresh} sx={{ alignSelf: 'center' }}>
+            Try again
+          </Button>
+        </Centered>
+      );
+    }
+    return <Loading label="Getting the reveal ready" />;
   }
 
-  if (!revealed) {
-    return (
-      <Centered>
-        <Stack spacing={3} sx={{ textAlign: 'left' }}>
-          <Box role="status">
-            <Typography variant="h1" component="h1" sx={{ fontSize: { xs: '2.25rem', sm: '2.75rem' } }}>
-              The big moment is coming…
-            </Typography>
-            <Typography color="text.secondary" sx={{ mt: 1 }}>
-              Hang tight. This page updates the second the host reveals.
-            </Typography>
-          </Box>
-          <CrowdSplit stats={event.stats} title={`${event.stats?.players ?? 0} guests have guessed`} />
-          {playerId && (
-            <Button component={RouterLink} to="/results" variant="outlined" size="large">
-              See my results
-            </Button>
-          )}
-        </Stack>
-      </Centered>
-    );
-  }
-
-  // Wait for the pieces the sequence shows, so it plays start to finish.
-  const meSettled = !playerId || me.data !== undefined || Boolean(me.error);
-  const ready = meSettled && (usesOwnTally || tallySettled);
-  if (!ready) {
-    return (
-      <Centered>
-        <CircularProgress sx={{ mx: 'auto' }} aria-label="Getting the reveal ready" />
-      </Centered>
-    );
-  }
-
+  const d = reveal.data;
   return (
     <RevealSequence
-      gender={event.gender}
-      videoUrl={event.revealVideoUrl}
-      tally={tally}
-      stats={event.stats}
-      player={me.data?.player}
-      leaderboard={top10.data}
+      gender={d.gender}
+      videoUrl={d.revealVideoUrl}
+      tally={d.tally}
+      stats={d.stats}
+      player={d.player}
+      leaderboard={d.leaderboard}
       highlightId={playerId}
       actions={
         <>
-          {playerId && (
-            <Button component={RouterLink} to="/results" variant="contained" size="large" fullWidth>
-              My tale-by-tale results
-            </Button>
-          )}
+          <Button component={RouterLink} to="/results" variant="contained" size="large" fullWidth>
+            My tale-by-tale results
+          </Button>
           <Button component={RouterLink} to="/" variant="outlined" size="large" fullWidth>
             Back to start
           </Button>
@@ -110,6 +86,77 @@ const RevealPage = () => {
       }
     />
   );
+};
+
+/**
+ * No player on this device. Guests reveal after playing, so point them to the
+ * quiz, unless the host has revealed for everyone (then play the shared reveal).
+ */
+const SharedReveal = () => {
+  const { event, error: eventError } = useEvent();
+  const revealed = event?.status === 'revealed' && Boolean(event.gender);
+  const top10 = usePolling(fetchTop10, 10_000, { enabled: revealed });
+  const boardReady = top10.data?.revealed === true || Boolean(top10.error);
+  const { tally, settled } = useRevealTally({
+    enabled: revealed && boardReady,
+    anyPlayerId: top10.data?.players?.[0]?.id,
+    known: event?.tally,
+  });
+
+  if (!event) {
+    return eventError ? (
+      <Centered>
+        <Typography color="text.secondary">Can&apos;t reach the server. Still trying…</Typography>
+      </Centered>
+    ) : (
+      <Loading label="Loading" />
+    );
+  }
+
+  if (!revealed) {
+    return (
+      <Centered>
+        <Stack spacing={3} sx={{ textAlign: 'left' }}>
+          <Box>
+            <Typography variant="h1" component="h1" sx={{ fontSize: { xs: '2.25rem', sm: '2.75rem' } }}>
+              Make your guesses first
+            </Typography>
+            <Typography color="text.secondary" sx={{ mt: 1 }}>
+              Once your guesses are in, you get your own Reveal button.
+            </Typography>
+          </Box>
+          <CrowdSplit stats={event.stats} title={`${event.stats?.players ?? 0} guests have guessed`} />
+          {event.status === 'open' && (
+            <Button component={RouterLink} to="/" variant="contained" size="large">
+              Start guessing
+            </Button>
+          )}
+        </Stack>
+      </Centered>
+    );
+  }
+
+  if (!settled) return <Loading label="Getting the reveal ready" />;
+
+  return (
+    <RevealSequence
+      gender={event.gender}
+      videoUrl={event.revealVideoUrl}
+      tally={tally}
+      stats={event.stats}
+      leaderboard={top10.data}
+      actions={
+        <Button component={RouterLink} to="/" variant="outlined" size="large" fullWidth>
+          Back to start
+        </Button>
+      }
+    />
+  );
+};
+
+const RevealPage = () => {
+  const { player } = useLocalPlayer();
+  return player?.playerId ? <PersonalReveal playerId={player.playerId} /> : <SharedReveal />;
 };
 
 export default RevealPage;

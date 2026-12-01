@@ -14,7 +14,7 @@ import RevealVideo from '../components/RevealVideo.jsx';
 import TaleTallyBar from '../components/TaleTallyBar.jsx';
 import CrowdSplit from '../components/CrowdSplit.jsx';
 import Leaderboard from '../components/Leaderboard.jsx';
-import { getLeaderboard, getPlayer } from '../api/endpoints.js';
+import { getLeaderboard, getPlayer, getPlayerReveal } from '../api/endpoints.js';
 import { useEvent } from '../hooks/useEvent.js';
 import { usePolling } from '../hooks/usePolling.js';
 import { useLocalPlayer } from '../hooks/useLocalPlayer.js';
@@ -27,40 +27,55 @@ const pulse = keyframes`
   50% { opacity: 0.55; }
 `;
 
-// Pale blue panel, like the portfolio's paper bands.
+// Cream panel, like the Welcome hero band.
 const bannerSx = {
   ...sectionSx,
   bgcolor: 'background.paper',
   borderColor: 'background.paper',
 };
 
+const WORD = { girl: 'GIRL', boy: 'BOY' };
+
 const fetchTop10 = ({ signal }) => getLeaderboard(10, { signal });
 
-const WaitingBanner = ({ status }) => {
-  if (status === 'revealed') {
+/**
+ * Before this guest reveals: a big REVEAL button (each guest reveals on their
+ * own phone once their guesses are in). After: the answer and a replay button.
+ */
+const RevealBanner = ({ status, revealedHere, gender }) => {
+  if (revealedHere || status === 'revealed') {
     return (
       <Card sx={bannerSx}>
         <Typography variant="h4" component="p" sx={{ mb: 1.5 }}>
-          The gender has been revealed!
+          {revealedHere && gender ? `It's a ${WORD[gender]}!` : 'The gender has been revealed!'}
         </Typography>
         <Button component={RouterLink} to="/reveal" variant="contained" size="large" fullWidth>
-          Watch the reveal
+          {revealedHere ? 'Watch the reveal again' : 'Watch the reveal'}
         </Button>
       </Card>
     );
   }
   return (
-    <Card sx={bannerSx} role="status">
+    <Card sx={{ ...bannerSx, textAlign: 'center' }}>
       <Typography
         variant="h4"
         component="p"
         sx={{ animation: `${pulse} 2.4s ease-in-out infinite`, '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }}
       >
-        {status === 'closed' ? 'Guessing is closed. The reveal is coming up!' : 'Waiting for the big reveal…'}
+        Ready for the big reveal?
       </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-        Keep this page open. It jumps to the reveal on its own.
+      <Typography color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
+        Tap when you&apos;re ready. Once you look, there&apos;s no going back!
       </Typography>
+      <Button
+        component={RouterLink}
+        to="/reveal"
+        variant="contained"
+        fullWidth
+        sx={{ minHeight: 64, fontSize: '1.5rem', fontWeight: 700, letterSpacing: 3 }}
+      >
+        REVEAL
+      </Button>
     </Card>
   );
 };
@@ -78,16 +93,23 @@ const ResultsPage = () => {
   });
   const top10 = usePolling(fetchTop10, 10_000);
   const prevStatus = useRef(undefined);
+  // This guest already pressed Reveal: load their answer (gender + video) again.
+  const revealedHere = Boolean(local?.revealed);
+  const own = usePolling(({ signal }) => getPlayerReveal(playerId, { signal }), 10 * 60_000, {
+    enabled: revealedHere && Boolean(playerId),
+    key: playerId,
+  });
 
-  // Go to /reveal when we SEE the flip to revealed. Opening /results after the
-  // reveal shows a banner instead, so Back from /reveal doesn't bounce.
+  // If the host reveals for everyone, go to /reveal when we SEE the flip
+  // (unless this guest has already revealed on their own). Opening /results
+  // after the reveal shows a banner instead, so Back from /reveal doesn't bounce.
   const status = event?.status;
   useEffect(() => {
-    if (status === 'revealed' && prevStatus.current && prevStatus.current !== 'revealed') {
+    if (status === 'revealed' && prevStatus.current && prevStatus.current !== 'revealed' && !revealedHere) {
       navigate('/reveal');
     }
     prevStatus.current = status;
-  }, [status, navigate]);
+  }, [status, navigate, revealedHere]);
 
   // Unknown player (deleted by the host, or a reset): forget it and start over.
   const notFound = playerPoll.error?.status === 404;
@@ -105,6 +127,8 @@ const ResultsPage = () => {
   const me = data?.player;
   const players = top10.data?.players;
   const inTop10 = players?.some((p) => p.id === playerId);
+  const anyReveal = revealedHere || status === 'revealed';
+  const videoUrl = own.data?.revealVideoUrl ?? (status === 'revealed' ? event?.revealVideoUrl : null);
 
   if (!me) {
     if (playerPoll.error && !notFound) {
@@ -136,9 +160,9 @@ const ResultsPage = () => {
       <Typography variant="h1" sx={{ fontSize: '2.25rem', mb: 0.5 }}>
         Your results
       </Typography>
-      {status && <WaitingBanner status={status} />}
-      {/* The API only sends this link once the host has revealed. */}
-      {status === 'revealed' && <RevealVideo url={event?.revealVideoUrl} />}
+      <RevealBanner status={status} revealedHere={revealedHere} gender={own.data?.gender} />
+      {/* The API only sends this link after a reveal (this guest's own, or the host's). */}
+      {anyReveal && <RevealVideo url={videoUrl} />}
       <ScoreCard
         name={me.name}
         talesScore={me.talesScore}
@@ -149,9 +173,9 @@ const ResultsPage = () => {
       />
       <Typography color="text.secondary" sx={{ textAlign: 'center' }}>
         Your gut said <strong>{GENDER_LABEL[me.genderGuess]}</strong>.
-        {status === 'revealed' ? '' : ' Find out at the reveal!'}
+        {anyReveal ? '' : ' Find out at the reveal!'}
       </Typography>
-      <TaleTallyBar tally={data.tally} showNote={status !== 'revealed'} />
+      <TaleTallyBar tally={data.tally} showNote={!anyReveal} />
       <ResultBreakdown results={me.results} questions={questions} />
       <CrowdSplit stats={event?.stats} />
       <Leaderboard

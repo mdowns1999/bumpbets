@@ -16,6 +16,9 @@ export const submitPlayer = (body, opts) => request('/players', { ...opts, metho
 
 export const getPlayer = (playerId, opts) => request(`/players/${id(playerId)}`, opts);
 
+/** A guest's own reveal: gender, tally, video, their total and the top 10 by total. */
+export const getPlayerReveal = (playerId, opts) => request(`/players/${id(playerId)}/reveal`, opts);
+
 export const getLeaderboard = (limit = 50, opts) => request(`/leaderboard?limit=${limit}`, opts);
 
 // ---- admin (x-admin-key header) ----

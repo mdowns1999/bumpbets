@@ -10,9 +10,14 @@ const store = createStorageStore(
 
 const savePlayer = ({ playerId, name }) => store.set({ playerId, name });
 const clearPlayer = () => store.set(null);
+// Remember that this guest pressed Reveal, so Results shows the answer side.
+const markRevealed = () => {
+  const current = store.get();
+  if (current && !current.revealed) store.set({ ...current, revealed: true });
+};
 
-/** The guest who played on this device: { playerId, name } or null. */
+/** The guest who played on this device: { playerId, name, revealed? } or null. */
 export function useLocalPlayer() {
   const player = useSyncExternalStore(store.subscribe, store.get);
-  return { player, savePlayer, clearPlayer };
+  return { player, savePlayer, clearPlayer, markRevealed };
 }
