@@ -28,22 +28,22 @@ export const bandSx = {
   px: 'calc(50vw - 50%)',
 };
 
-/** Tinted text chip, like the portfolio's skill chips. */
-export const tagSx = (tone = 'secondary') => ({
-  display: 'inline-block',
-  px: 1.25,
-  py: 0.25,
+/** Right / Wrong tag: Vintage Sage with dark text, or Vintage Brick with white text. */
+export const resultTagSx = (correct) => ({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  px: 1,
+  py: 0.5,
   borderRadius: 999,
   fontSize: '0.85rem',
-  fontWeight: 600,
-  lineHeight: 1.6,
-  border: '1px solid',
-  ...(tone === 'error'
-    ? { bgcolor: '#FDECEC', color: '#9F2F2F', borderColor: '#E9A5A5' }
-    : { bgcolor: `${tone}.light`, color: tone === 'secondary' ? 'secondary.dark' : 'text.primary', borderColor: `${tone}.main` }),
+  fontWeight: 700,
+  lineHeight: 1.4,
+  bgcolor: correct ? 'success.main' : 'error.main',
+  color: correct ? 'success.contrastText' : 'error.contrastText',
 });
 
-/** Small uppercase green label above a heading. */
+/** Small uppercase slate label above a heading. */
 export const eyebrowSx = {
   fontWeight: 600,
   letterSpacing: 1.2,

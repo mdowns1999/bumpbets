@@ -11,15 +11,12 @@ import Typography from '@mui/material/Typography';
 import ProgressHeader from '../components/ProgressHeader.jsx';
 import QuestionCard from '../components/QuestionCard.jsx';
 import GenderPicker from '../components/GenderPicker.jsx';
-import ReviewList from '../components/ReviewList.jsx';
 import { submitPlayer } from '../api/endpoints.js';
 import { isConnectionError } from '../api/client.js';
 import { useQuestions } from '../hooks/useQuestions.js';
 import { useQuizDraft } from '../hooks/useQuizDraft.js';
 import { useLocalPlayer } from '../hooks/useLocalPlayer.js';
 import { useReducedMotion } from '../hooks/useReducedMotion.js';
-
-const AUTO_ADVANCE_MS = 300;
 
 const QuizSkeleton = () => (
   <Box aria-busy="true" aria-label="Loading the questions">
@@ -48,18 +45,15 @@ const QuizPage = () => {
   // Checked once on mount: clear() after a successful submit empties the draft
   // while we're still navigating away, and that must not bounce us to "/".
   const [hasName] = useState(() => draft.name.trim() !== '');
-  const [returnToReview, setReturnToReview] = useState(false);
   const [submit, setSubmit] = useState({ status: 'idle', error: null });
-  const advanceTimer = useRef(null);
   const headingRef = useRef(null);
 
+  // 11 tales, then the gut guess as the last slide (which has Submit).
   const taleCount = questions?.length ?? 0;
   const genderStep = taleCount;
-  const reviewStep = taleCount + 1;
-  const totalSteps = taleCount + 2;
+  const totalSteps = taleCount + 1;
+  // Clamped, so an older draft saved on the removed Review step lands on the last slide.
   const step = Math.min(Math.max(draft.step, 0), Math.max(totalSteps - 1, 0));
-
-  useEffect(() => () => clearTimeout(advanceTimer.current), []);
 
   // New step: start at the top and move focus to its heading.
   useEffect(() => {
@@ -69,43 +63,22 @@ const QuizPage = () => {
 
   if (!hasName) return <Navigate to="/" replace />;
 
-  const goTo = (next) => {
-    clearTimeout(advanceTimer.current);
-    setStep(next);
-  };
-
-  const scheduleAdvance = () => {
-    clearTimeout(advanceTimer.current);
-    const next = returnToReview ? reviewStep : step + 1;
-    advanceTimer.current = setTimeout(() => {
-      if (next === reviewStep) setReturnToReview(false);
-      setStep(next);
-    }, AUTO_ADVANCE_MS);
-  };
+  const isAnswered = (q) => q.options.some((o) => o.value === draft.answers[q.id]);
 
   const handleBack = () => {
-    if (step === 0) {
-      clearTimeout(advanceTimer.current);
-      navigate('/');
-    } else {
-      setReturnToReview(false);
-      goTo(step - 1);
-    }
-  };
-
-  const handleEdit = (target) => {
-    setReturnToReview(true);
     setSubmit({ status: 'idle', error: null });
-    goTo(target);
+    if (step === 0) navigate('/');
+    else setStep(step - 1);
   };
-
-  const allAnswered =
-    Boolean(questions) &&
-    questions.every((q) => q.options.some((o) => o.value === draft.answers[q.id])) &&
-    Boolean(draft.genderGuess);
 
   const handleSubmit = async () => {
-    if (!allAnswered || submit.status === 'sending') return;
+    if (!draft.genderGuess || submit.status === 'sending') return;
+    // An old saved draft could be missing a tale: send them to it instead.
+    const firstMissing = questions.findIndex((q) => !isAnswered(q));
+    if (firstMissing !== -1) {
+      setStep(firstMissing);
+      return;
+    }
     setSubmit({ status: 'sending', error: null });
     const body = {
       submissionId: draft.submissionId,
@@ -121,7 +94,7 @@ const QuizPage = () => {
       clear();
     } catch (err) {
       if (err.code === 'NAME_TAKEN') {
-        setStep(reviewStep); // come back to Review once a new name is picked
+        setStep(genderStep); // come back to the last slide once a new name is picked
         navigate('/', { state: { takenName: body.name } });
         return;
       }
@@ -152,94 +125,82 @@ const QuizPage = () => {
   }
   if (!questions) return <QuizSkeleton />;
 
-  let label;
-  if (step < taleCount) label = `${step + 1} of ${taleCount}`;
-  else if (step === genderStep) label = 'Last one!';
-  else label = 'Review';
+  const isLast = step === genderStep;
+  const label = isLast ? 'Last one!' : `${step + 1} of ${taleCount}`;
+  const fade = { in: true, appear: !reducedMotion, timeout: reducedMotion ? 0 : 250 };
 
+  // Picking only saves the answer. The Next / Submit button shows up once this
+  // step has an answer, so guests can change their mind before moving on.
   let content;
-  if (step < taleCount) {
+  if (!isLast) {
     const q = questions[step];
     content = (
-      <QuestionCard
-        question={q}
-        value={draft.answers[q.id]}
-        headingRef={headingRef}
-        onSelect={(value) => {
-          setAnswer(q.id, value);
-          scheduleAdvance();
-        }}
-      />
-    );
-  } else if (step === genderStep) {
-    content = (
-      <GenderPicker
-        value={draft.genderGuess}
-        headingRef={headingRef}
-        onSelect={(gender) => {
-          setGenderGuess(gender);
-          scheduleAdvance();
-        }}
-      />
+      <>
+        <QuestionCard
+          question={q}
+          value={draft.answers[q.id]}
+          headingRef={headingRef}
+          onSelect={(value) => setAnswer(q.id, value)}
+        />
+        {isAnswered(q) && (
+          <Fade {...fade}>
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => setStep(step + 1)}
+              sx={{ mt: 3, minHeight: 56, fontSize: '1.125rem' }}
+            >
+              Next
+            </Button>
+          </Fade>
+        )}
+      </>
     );
   } else {
     content = (
-      <Box>
-        <Box sx={{ mb: 3 }}>
-          <Typography variant="h2" component="h1" ref={headingRef} tabIndex={-1} sx={{ outline: 'none' }}>
-            Ready, {draft.name.trim()}?
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 1 }}>
-            Tap any answer to change it. You can&apos;t change them after you submit.
-          </Typography>
-        </Box>
-        <ReviewList
-          questions={questions}
-          answers={draft.answers}
-          genderGuess={draft.genderGuess}
-          onEdit={handleEdit}
-        />
-        <Stack spacing={2} sx={{ mt: 3 }}>
-          {submit.status === 'error' && (
-            <Alert severity="error" role="alert">
-              {submitErrorMessage(submit.error)}
-            </Alert>
-          )}
-          {submit.status === 'closed' ? (
-            <Alert severity="info" role="alert">
-              <AlertTitle sx={{ fontWeight: 700 }}>Guessing is closed!</AlertTitle>
-              The host stopped taking guesses. You can still watch the reveal.
-              <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap' }}>
-                {player && (
-                  <Button component={RouterLink} to="/results" variant="outlined" size="small" color="inherit">
-                    My results
-                  </Button>
-                )}
-                <Button component={RouterLink} to="/reveal" variant="outlined" size="small" color="inherit">
-                  Watch the reveal
+      <>
+        <GenderPicker value={draft.genderGuess} headingRef={headingRef} onSelect={setGenderGuess} />
+        {draft.genderGuess && (
+          <Fade {...fade}>
+            <Stack spacing={2} sx={{ mt: 3 }}>
+              {submit.status === 'error' && (
+                <Alert severity="error" role="alert">
+                  {submitErrorMessage(submit.error)}
+                </Alert>
+              )}
+              {submit.status === 'closed' ? (
+                <Alert severity="info" role="alert">
+                  <AlertTitle sx={{ fontWeight: 700 }}>Guessing is closed!</AlertTitle>
+                  The host stopped taking guesses. You can still watch the reveal.
+                  <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap' }}>
+                    {player && (
+                      <Button component={RouterLink} to="/results" variant="outlined" size="small" color="inherit">
+                        My results
+                      </Button>
+                    )}
+                    <Button component={RouterLink} to="/reveal" variant="outlined" size="small" color="inherit">
+                      Watch the reveal
+                    </Button>
+                  </Stack>
+                </Alert>
+              ) : (
+                <Button
+                  variant="contained"
+                  fullWidth
+                  onClick={handleSubmit}
+                  loading={submit.status === 'sending'}
+                  sx={{ minHeight: 56, fontSize: '1.125rem' }}
+                >
+                  {submit.status === 'error' ? 'Try again' : 'Submit my guesses'}
                 </Button>
-              </Stack>
-            </Alert>
-          ) : (
-            <Button
-              variant="contained"
-              size="large"
-              fullWidth
-              onClick={handleSubmit}
-              loading={submit.status === 'sending'}
-              disabled={!allAnswered}
-              sx={{ minHeight: 56, fontSize: '1.125rem' }}
-            >
-              {submit.status === 'error' ? 'Try again' : 'Submit my guesses'}
-            </Button>
-          )}
-          {!allAnswered && (
-            <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
-              Answer every tale and your gut guess to submit.
-            </Typography>
-          )}
-        </Stack>
-      </Box>
+              )}
+              <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
+                Answers can&apos;t be changed after you submit.
+              </Typography>
+            </Stack>
+          </Fade>
+        )}
+      </>
     );
   }
 

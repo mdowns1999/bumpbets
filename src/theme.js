@@ -1,21 +1,25 @@
 import { createTheme } from '@mui/material/styles';
-// Palette, type scale and button style follow the downs-portfolio light theme.
+// "Vintage Pastel" palette, on the downs-portfolio type scale and button style.
 // Nunito is loaded by the <link> tags in index.html.
 //
-// Gender-neutral until the reveal: actions use the portfolio's green
-// (secondary), not its blue. Pink and blue (`girl` / `boy`) appear only on the
-// answer options, the split bars and the reveal itself.
+// Gender-neutral until the reveal: buttons and labels use dark slate. Pink and
+// blue (`girl` / `boy`) appear only on the answer tiles, the split bars and the
+// reveal. Sage and brick are kept for right / wrong.
+
+const SLATE = { main: '#3D4A57', light: '#ECE8DF', dark: '#2A333D', contrastText: '#FFFFFF' };
 
 export const theme = createTheme({
   palette: {
     mode: 'light',
-    primary: { main: '#2F7EC8', light: '#EEF4FB', dark: '#1A5E99' },
-    secondary: { main: '#3E7E5F', light: '#EBF5EF', dark: '#295C43' },
-    background: { default: '#FFFFFF', paper: '#F0F7FF' },
-    text: { primary: '#1A2C42', secondary: '#4A6882' },
-    divider: '#DDE7EF',
-    girl: { main: '#E88FB0', light: '#FCE4EE', contrastText: '#1A2C42' },
-    boy: { main: '#6FAEDB', light: '#E3F1FB', contrastText: '#1A2C42' },
+    primary: SLATE,
+    secondary: SLATE,
+    girl: { main: '#C89091', light: '#EFD4CD', contrastText: '#1A2C42' }, // Rosewood / Cameo
+    boy: { main: '#718DA5', light: '#CAD7E0', contrastText: '#1A2C42' }, // Vintage Blue / Fog
+    success: { main: '#A5AD91', contrastText: '#1A2C42' }, // Vintage Sage: right
+    error: { main: '#A85F5D', contrastText: '#FFFFFF' }, // Vintage Brick: wrong
+    background: { default: '#FBF9F5', paper: '#EFEADE' }, // off-white page, Cream bands
+    text: { primary: '#1A2C42', secondary: '#5A5F66' },
+    divider: '#E3DBCB',
   },
   typography: {
     fontFamily: '"Nunito", "Helvetica Neue", sans-serif',
@@ -35,10 +39,10 @@ export const theme = createTheme({
         sizeLarge: { fontSize: '1rem', padding: '0.6rem 1.5rem' },
       },
     },
-    // White cards with a thin border, like the portfolio's project cards.
+    // White cards with a thin warm border.
     MuiCard: {
       defaultProps: { variant: 'outlined' },
-      styleOverrides: { root: { backgroundColor: '#FFFFFF', borderColor: '#DDE7EF' } },
+      styleOverrides: { root: { backgroundColor: '#FFFFFF', borderColor: '#E3DBCB' } },
     },
     MuiDialog: { styleOverrides: { paper: { backgroundColor: '#FFFFFF' } } },
     // Alerts keep their tint but drop the leading icon.

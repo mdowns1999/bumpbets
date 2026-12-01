@@ -1,8 +1,9 @@
 import confetti from 'canvas-confetti';
 
+// Vintage Pastel: Rosewood / Cameo or Vintage Blue / Fog, with Cream.
 const COLORS = {
-  girl: ['#E88FB0', '#F4B6CC', '#FCE4EE', '#FFFFFF'],
-  boy: ['#6FAEDB', '#A8CFEC', '#E3F1FB', '#FFFFFF'],
+  girl: ['#C89091', '#EFD4CD', '#E0B4B1', '#EFEADE'],
+  boy: ['#718DA5', '#CAD7E0', '#9DB2C5', '#EFEADE'],
 };
 
 /**

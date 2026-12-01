@@ -120,7 +120,7 @@ const WelcomePage = () => {
             <Alert severity="warning">Your answers are saved. Just pick a different name.</Alert>
           )}
           <TextField
-            label="Your name"
+            label="What Baby Downs will call you"
             value={name}
             onChange={(e) => setName(e.target.value)}
             onBlur={() => setTouched(true)}
@@ -129,8 +129,13 @@ const WelcomePage = () => {
             autoComplete="given-name"
             autoFocus={nameTaken}
             fullWidth
+            placeholder="e.g. Aunt Jo or Grandpa Lou"
             sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.default' } }}
-            slotProps={{ htmlInput: { maxLength: NAME_MAX, enterKeyHint: 'go', autoCapitalize: 'words' } }}
+            slotProps={{
+              // Keep the label above the box so the example name shows right away.
+              inputLabel: { shrink: true },
+              htmlInput: { maxLength: NAME_MAX, enterKeyHint: 'go', autoCapitalize: 'words' },
+            }}
           />
           <Button type="submit" variant="contained" size="large" fullWidth sx={{ minHeight: 56 }}>
             {nameTaken ? 'Continue' : 'Start'}

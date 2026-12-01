@@ -2,8 +2,10 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import { GENDER_LABEL } from '../content/labels.js';
-import { focusRingSx, tagSx, visuallyHiddenSx } from './sx.js';
+import { focusRingSx, visuallyHiddenSx } from './sx.js';
 
+// The whole tile is the color the tale points to: Cameo / Rosewood for girl,
+// Fog / Vintage Blue for boy. Picking it deepens the fill and fills the ring.
 const cardSx = (indicates, selected, large) => ({
   width: '100%',
   minHeight: large ? 96 : 72,
@@ -14,34 +16,34 @@ const cardSx = (indicates, selected, large) => ({
   gap: 2,
   textAlign: 'left',
   borderRadius: 2.5,
-  border: selected ? '2px solid' : '1px solid',
-  borderColor: selected ? `${indicates}.main` : 'divider',
-  bgcolor: selected ? `${indicates}.light` : 'background.default',
+  border: '2px solid',
+  borderColor: selected ? 'text.primary' : `${indicates}.main`,
+  bgcolor: selected ? `${indicates}.main` : `${indicates}.light`,
   color: 'text.primary',
-  transition: 'border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease',
+  transition: 'border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease',
   '@media (hover: hover)': {
-    '&:hover': { borderColor: `${indicates}.main`, boxShadow: '0 8px 24px rgba(26,44,66,0.08)' },
+    '&:hover': { boxShadow: '0 8px 24px rgba(26,44,66,0.10)' },
   },
   '&.Mui-focusVisible': focusRingSx,
 });
 
-// A plain radio-style ring that fills when chosen, so selection is shown by
-// shape as well as color.
+// A radio-style ring that fills when chosen, so selection shows by shape as
+// well as color.
 const ringSx = (selected) => ({
   flexShrink: 0,
   width: 22,
   height: 22,
   borderRadius: '50%',
   border: '2px solid',
-  borderColor: selected ? 'text.primary' : 'divider',
-  boxShadow: selected ? 'inset 0 0 0 4px #FFFFFF' : 'none',
-  bgcolor: selected ? 'text.primary' : 'transparent',
+  borderColor: 'text.primary',
+  boxShadow: selected ? 'inset 0 0 0 4px rgba(255,255,255,0.85)' : 'none',
+  bgcolor: selected ? 'text.primary' : 'rgba(255,255,255,0.6)',
   transition: 'all 0.2s ease',
 });
 
 /**
- * A big tappable answer: a real <button> with aria-pressed. The tag says which
- * way the tale points ("→ Girl") in words as well as color.
+ * A big tappable answer: a real <button> with aria-pressed. Screen readers
+ * also hear which way the tale points, since that's otherwise shown by color.
  */
 const OptionCard = ({ label, indicates, selected, onClick, size = 'normal' }) => {
   const large = size === 'large';
@@ -53,16 +55,12 @@ const OptionCard = ({ label, indicates, selected, onClick, size = 'normal' }) =>
       <Box sx={ringSx(selected)} aria-hidden="true" />
       <Typography component="span" sx={{ flex: 1, fontWeight: 700, fontSize: large ? '1.6rem' : '1.2rem', lineHeight: 1.3 }}>
         {label}
-      </Typography>
-      {showHint && (
-        <Box component="span" sx={{ ...tagSx(indicates), flexShrink: 0 }}>
-          <span aria-hidden="true">→ </span>
+        {showHint && (
           <Box component="span" sx={visuallyHiddenSx}>
-            points to{' '}
+            {` (points to ${hint.toLowerCase()})`}
           </Box>
-          {hint}
-        </Box>
-      )}
+        )}
+      </Typography>
     </ButtonBase>
   );
 };
