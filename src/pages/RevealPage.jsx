@@ -90,6 +90,7 @@ const RevealPage = () => {
   return (
     <RevealSequence
       gender={event.gender}
+      videoUrl={event.revealVideoUrl}
       tally={tally}
       stats={event.stats}
       player={me.data?.player}

@@ -121,6 +121,7 @@ const BoardPage = () => {
         <RevealSequence
           variant="board"
           gender={event.gender}
+          videoUrl={event.revealVideoUrl}
           tally={tally}
           stats={stats}
           leaderboard={top10.data}

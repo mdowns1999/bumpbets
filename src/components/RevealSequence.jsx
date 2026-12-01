@@ -6,11 +6,13 @@ import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import SplitBar from './SplitBar.jsx';
 import Leaderboard from './Leaderboard.jsx';
+import VideoFrame from './VideoFrame.jsx';
 import { celebrate } from '../lib/confetti.js';
 import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { sectionSx } from './sx.js';
 
-// ~8 s in total. 'tales' is dropped when no tally is known.
+// Timed steps (ms). 'video' has no timer: it waits for Continue or Skip.
+// 'tales' is dropped when no tally is known.
 const DURATION_MS = { tales: 1800, crowd: 1800, 3: 900, 2: 900, 1: 900, reveal: 1800 };
 const COUNTDOWN = [3, 2, 1];
 
@@ -27,10 +29,12 @@ const rise = keyframes`
 const WORD = { girl: 'GIRL', boy: 'BOY' };
 
 /**
- * The timed reveal: tales verdict → crowd → 3-2-1 → "It's a ___!" + pastel
- * background + confetti → old wives right/wrong → final score + leaderboard.
- * With prefers-reduced-motion it opens straight on the final screen, with no
- * countdown and no confetti. Covers the whole viewport (phone and TV board).
+ * The reveal: tales verdict → crowd → 3-2-1 → the parents' reveal video (or,
+ * with no video, "It's a ___!") → pastel background + confetti + "It's a ___!"
+ * → old wives right/wrong → final score + leaderboard. The screen stays neutral
+ * while the video plays, so the video does the revealing.
+ * With prefers-reduced-motion it skips the countdown and confetti (opening on
+ * the video, or the final screen). Covers the whole viewport (phone and TV).
  */
 const RevealSequence = ({
   gender,
@@ -39,21 +43,26 @@ const RevealSequence = ({
   player,
   leaderboard,
   highlightId,
+  videoUrl,
   variant = 'phone',
   actions,
 }) => {
   const reduced = useReducedMotion();
-  const phases = [...(tally ? ['tales'] : []), 'crowd', ...COUNTDOWN, 'reveal', 'final'];
-  const [phase, setPhase] = useState(reduced ? 'final' : phases[0]);
+  const phases = [...(tally ? ['tales'] : []), 'crowd', ...COUNTDOWN, videoUrl ? 'video' : 'reveal', 'final'];
+  const [phase, setPhase] = useState(() => {
+    if (!reduced) return phases[0];
+    return videoUrl ? 'video' : 'final';
+  });
   const headingRef = useRef(null);
   const board = variant === 'board';
   const revealing = phase === 'reveal' || phase === 'final';
   const nextPhase = phases[phases.indexOf(phase) + 1];
 
-  // advance the timeline
+  // advance the timeline (steps without a duration, like the video, wait)
   useEffect(() => {
-    if (!nextPhase) return undefined;
-    const timer = setTimeout(() => setPhase(nextPhase), DURATION_MS[phase] ?? 1000);
+    const ms = DURATION_MS[phase];
+    if (!nextPhase || ms === undefined) return undefined;
+    const timer = setTimeout(() => setPhase(nextPhase), ms);
     return () => clearTimeout(timer);
   }, [phase, nextPhase]);
 
@@ -137,6 +146,23 @@ const RevealSequence = ({
       <Typography key={phase} sx={{ fontSize: board ? '16rem' : '8rem', fontWeight: 700, lineHeight: 1, ...animate(pop, 700) }}>
         {phase}…
       </Typography>
+    );
+  } else if (phase === 'video') {
+    stage = (
+      <Box key="video" sx={{ ...animate(rise), mx: 'auto', width: '100%', maxWidth: board ? 'calc((100vh - 220px) * 16 / 9)' : '100%' }}>
+        <VideoFrame url={videoUrl} autoplay />
+        <Button
+          variant="contained"
+          fullWidth={!board}
+          onClick={() => setPhase('final')}
+          sx={{ mt: board ? 4 : 3, minHeight: 56, minWidth: board ? 320 : undefined, fontSize: board ? '1.5rem' : '1.125rem' }}
+        >
+          Continue
+        </Button>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, fontSize: board ? '1.25rem' : undefined }}>
+          Tap play if the video doesn&apos;t start on its own.
+        </Typography>
+      </Box>
     );
   } else {
     stage = (
