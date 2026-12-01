@@ -28,3 +28,7 @@ dist-ssr
 .env.*
 !.env.example
 !.env.production
+
+# Local-only dev values (e.g. the real reveal video for the mock). Never commit:
+# this repo is public.
+src/api/*.local.js

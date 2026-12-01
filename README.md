@@ -38,6 +38,9 @@ share one event.
 | `?mock=0` | back to the real API |
 
 Mock admin key: anything except `wrong` (which returns 401).
+By default the mock invents a random answer key and gender and shows no reveal video.
+To test with the real ones, create `src/api/mock.local.js` (format in the comment at the
+top of `src/api/mockServer.js`). It's git-ignored on purpose, because this repo is public.
 The mock code is behind `import.meta.env.DEV` and is not in `npm run build` output.
 
 ## Routes

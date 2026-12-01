@@ -10,6 +10,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import ScoreCard from '../components/ScoreCard.jsx';
 import ResultBreakdown from '../components/ResultBreakdown.jsx';
+import RevealVideo from '../components/RevealVideo.jsx';
 import TaleTallyBar from '../components/TaleTallyBar.jsx';
 import CrowdSplit from '../components/CrowdSplit.jsx';
 import Leaderboard from '../components/Leaderboard.jsx';
@@ -136,6 +137,8 @@ const ResultsPage = () => {
         Your results
       </Typography>
       {status && <WaitingBanner status={status} />}
+      {/* The API only sends this link once the host has revealed. */}
+      {status === 'revealed' && <RevealVideo url={event?.revealVideoUrl} />}
       <ScoreCard
         name={me.name}
         talesScore={me.talesScore}
